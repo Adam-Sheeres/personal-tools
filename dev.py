@@ -130,8 +130,19 @@ def stop_process(proc: subprocess.Popen[bytes] | None) -> None:
             pass
 
 
+def backend_snapshot() -> dict[Path, int]:
+    """Return the modification time of every backend source file."""
+    snapshot = {}
+    for path in (REPO_ROOT / "backend").rglob("*.py"):
+        try:
+            snapshot[path] = path.stat().st_mtime_ns
+        except FileNotFoundError:
+            pass  # Deleted or being replaced by an editor right now
+    return snapshot
+
+
 def main() -> int:
-    """Run FastAPI (--reload) and Vite (--watch) on a single localhost:8000 port."""
+    """Run FastAPI and the Vite build watcher, with everything served on PORT."""
     node_modules = REPO_ROOT / "frontend" / "node_modules"
     if not node_modules.exists():
         print(
@@ -163,7 +174,6 @@ def main() -> int:
         "0.0.0.0",
         "--port",
         str(PORT),
-        "--reload",
     ]
 
     popen_kwargs: dict[str, object] = {"cwd": REPO_ROOT}
@@ -171,7 +181,7 @@ def main() -> int:
         popen_kwargs["start_new_session"] = True
 
     print(f"Starting Personal Tools on http://localhost:{PORT} ...")
-    print("  - Backend:  FastAPI + uvicorn (--reload)")
+    print("  - Backend:  FastAPI + uvicorn (restarts when backend/*.py changes)")
     print("  - Frontend: Vite build (--watch -> frontend/dist)")
     print("Press Ctrl+C to stop everything.\n")
 
@@ -201,15 +211,34 @@ def main() -> int:
         assign_to_job(job_handle, frontend_proc)
         processes.append(frontend_proc)
 
-        backend_proc = subprocess.Popen(backend_cmd, **popen_kwargs)
-        assign_to_job(job_handle, backend_proc)
-        processes.append(backend_proc)
+        def start_backend() -> subprocess.Popen[bytes]:
+            proc = subprocess.Popen(backend_cmd, **popen_kwargs)
+            assign_to_job(job_handle, proc)
+            processes.append(proc)
+            return proc
+
+        snapshot = backend_snapshot()
+        backend_proc = start_backend()
+        crash_reported = False
 
         while True:
-            backend_code = backend_proc.poll()
-            if backend_code is not None:
-                print(f"\nBackend exited with code {backend_code}. Stopping watcher...")
-                return backend_code
+            # Restart here instead of using uvicorn --reload: on Windows that can hang
+            # after "Reloading..." and silently keep serving the old code.
+            latest = backend_snapshot()
+            if latest != snapshot:
+                snapshot = latest
+                print("\nBackend changed. Restarting it...")
+                stop_process(backend_proc)
+                backend_proc.wait()
+                processes.remove(backend_proc)
+                backend_proc = start_backend()
+                crash_reported = False
+            elif backend_proc.poll() is not None and not crash_reported:
+                print(
+                    f"\nBackend exited with code {backend_proc.returncode}. "
+                    "Fix the error above and save to restart it."
+                )
+                crash_reported = True
 
             frontend_code = frontend_proc.poll()
             if frontend_code is not None:

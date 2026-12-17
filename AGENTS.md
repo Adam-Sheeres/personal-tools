@@ -1,56 +1,84 @@
 # AGENTS.md
 
-This file provides context, rules, and instructions for AI coding assistants and autonomous agents working within this repository.
+Rules and context for AI coding agents working in this repository. Follow them exactly.
 
 ## Project Overview
 
-- **Project Name:** personal-tools
-- **Description:** This application consists of a few personal tools for miscellaneous tasks, such as image conversion (WebP to JPG, etc.), file processing, and other utility functions.
-- **Tech Stack:**
-  - Backend: Python, FastAPI, Pillow
-  - Frontend: React, Vite, Tailwind CSS
-  - Deployment: Docker, Docker Compose
+- **Name:** personal-tools
+- **What it is:** A small web app with personal tools (image conversion now; upscaling, text extraction, and PDF tools planned).
+- **Stack:** Python, FastAPI, Pillow / React, Vite, Tailwind CSS / Docker Compose.
+- **Where it runs:** On the owner's PC for development, and in Docker on a home server (Proxmox).
 
-## Setup & Commands
+## One server, one port: 8000
 
-Use these commands to build, test, and run the project locally:
+FastAPI serves everything on port 8000: the API and the built React app from `frontend/dist`.
 
-- **First-Time Dependency Install:**
-  - Backend: `pip install -r backend/requirements.txt`
-  - Frontend: `npm --prefix frontend install`
-- **Run Locally (2 commands — Vite Dev Server + FastAPI):**
-  1. `python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload`
-  2. `npm run dev` (runs on port 5173)
-- **Run with Docker:** `docker-compose up --build -d`
-- **Stop Docker:** `docker-compose down`
+- **Run it with `python dev.py`.** It rebuilds the frontend and restarts the backend when files change. Refresh the browser to see frontend changes.
+- **Don't add a second server.** No Vite dev server, no port 5173, no proxy, no CORS. There used to be two ports showing different versions of the same app.
+- **Port 8000 already in use?** The app is probably already running. Use that one, or ask the owner to stop it. Don't start a copy on another port and leave it running.
+- **Don't use `uvicorn --reload`.** On Windows it can hang after "Reloading..." and silently keep serving old code.
+- **Call the API with relative URLs** (`fetch('/convert')`), never `http://localhost:8000/...`, so it works from other devices.
 
-## Code Style & Conventions
+## Commands
 
-- **Formatting:** Follow standard PEP 8 guidelines for Python.
-- **Naming:** Use `snake_case` for Python variables and functions.
-- **Typing:** Use Python type hints where possible.
-- **Modularity:** Keep backend routes and processing logic separated. Use utility functions for heavy image manipulation.
-- **Frontend Imports:** Components in `frontend/src/components/common/` or `frontend/src/components/layout/` must import UI primitives from `../ui/*` (not `./ui/*`). Views in `frontend/src/views/` import from `../components/...`. Always verify with `npm --prefix frontend run build` after frontend edits.
-- **Component Library Rule:** Never use basic HTML elements (`<button>`, `<input>`, `<select>`, etc.) or raw inline styles directly in JSX. Always check the component library first: `/src/components/ui/` for primitives (Button, Card) and `/src/components/layout/` for structural components (Header, Sidebar). If no suitable component exists, create one in the appropriate folder before using it. This ensures consistency, theme integration via CSS variables, and maintainable design patterns.
+Run these from the repo root. In PowerShell, use `npm.cmd` if `npm` is blocked.
 
-## Architecture & Directory Structure
+| Task | Command |
+| --- | --- |
+| Install backend | `pip install -r backend/requirements.txt` |
+| Install frontend | `npm --prefix frontend install` |
+| Run the app | `python dev.py` |
+| Build the frontend | `npm --prefix frontend run build` |
+| Test the backend | `python -m unittest discover tests` (needs `httpx`) |
+| Run as deployed | `docker compose up --build -d` |
 
-- `/backend` - FastAPI API, requirements, and logic (`main.py` serves API routes and `frontend/dist` assets).
-- `/frontend` - React application (Vite).
-  - `/src/components/ui` - Base UI primitives (`Button`, `Card`, `FilePicker`, `Select`).
-  - `/src/components/common` - Shared widgets (`SearchBar`, `ToolItem`).
-  - `/src/components/layout` - App shell (`Header`, `Sidebar`).
-  - `/src/views` - Tool-specific views (`Converter`, `Upscaler`, `PDFTool`, `ImageTextExtractor`).
-  - `/src/App.jsx` - The `TOOLS` list: each tool's label, `/tools/<tool>` path, and view. Add new tools here.
-  - `/src/index.css` - Theme colors as `:root` CSS variables, exposed as Tailwind classes (`bg-primary`, `border-border`) in `tailwind.config.js`.
-  - `/dist` - Production Vite build output served by FastAPI on `http://localhost:8000`.
-- `/uploads` - Temporary storage for processed files (cleaned automatically).
-- `Dockerfile` - Container configuration.
-- `docker-compose.yml` - Orchestration for local and server deployment.
+## Structure
 
-## Agent Guidelines & Guardrails
+- `backend/main.py` - API routes, and serving the frontend.
+- `dev.py` - Runs everything for development.
+- `tests/` - Backend tests.
+- `frontend/src/App.jsx` - The `TOOLS` list (label, path, view) and URL handling.
+- `frontend/src/views/` - One file per tool.
+- `frontend/src/components/ui/` - Basic controls: `Button`, `Card`, `FilePicker`, `Select`.
+- `frontend/src/components/common/` and `layout/` - Search bar, tool links, header, sidebar.
+- `frontend/src/index.css` - Theme colors as CSS variables. `tailwind.config.js` exposes them as classes (`bg-primary`, `border-border`).
+- `frontend/dist/`, `uploads/` - Generated and ignored by git. Never edit them, and never make a build or deployment depend on them already existing.
 
-- **Testing:** Run `python -m unittest discover tests` after backend changes. Ensure the conversion logic handles common errors (e.g., non-image files) gracefully. After frontend changes, run `npm --prefix frontend run build` (or `npm.cmd` in Windows PowerShell) to catch broken imports or bundle errors.
-- **Dependencies:** Do not install new third-party packages without explicitly asking for confirmation first.
-- **Safety:** Never modify or commit `.env` files, API keys, or sensitive credentials.
-- **Scope:** Keep changes focused on the specific task requested. Avoid unrelated refactoring unless explicitly asked.
+## Adding a tool
+
+1. Create the view in `frontend/src/views/`, with a `Card` as its outer element. `App.jsx` already sets page width and padding, so don't add your own.
+2. Add its label, `/tools/<tool>` path, and view to `TOOLS` in `App.jsx`. The sidebar and URL then work. No backend page route is needed.
+3. Put any API routes in `backend/main.py` **above** the `/{page_path:path}` route, which must stay last because it matches every GET path.
+4. If the tool isn't finished, say so in the UI. Don't show a working-looking button that does nothing.
+
+## Mistakes already made here
+
+- **File picker didn't open:** the file input was inside a `<button>`, and the button's click handler called `preventDefault()`. Use `FilePicker`. Never nest inputs in buttons.
+- **Blank page:** a view used `useState` without importing it. `npm run build` does **not** catch this; only opening the page does.
+- **Tool URLs returned 404:** the selected tool was kept only in React state. The URL decides which tool is shown.
+- **Styling depended on the internet:** Tailwind was loaded from a CDN script. It is built through `postcss.config.js`; don't add the CDN script back.
+- **Colors with opacity did nothing:** Tailwind can't apply opacity to these CSS variable colors (`bg-primary/90`). Use a solid color or `hover:brightness-90`.
+- **A local copy of `Card` in `App.jsx`:** reuse the existing component and fix its import instead.
+- **Work reported as "fixed" and "tested" when it wasn't:** see below.
+
+## Before saying something is done
+
+1. Build the frontend and run the backend tests.
+2. Open **every** `/tools/...` page directly by URL and check the browser console for errors.
+3. Click through the feature you changed, including choosing a file if it has a picker.
+4. Report only what you actually checked, and say what you didn't.
+
+## Code Style
+
+- **Python:** PEP 8, `snake_case`, type hints.
+- **Frontend:** follow `frontend/.prettierrc`. Views use the components in `ui/` instead of raw `<button>`, `<input>`, or `<select>`. If one is missing, add it to `ui/`.
+- Use theme classes, not inline styles or hardcoded colors.
+
+## Guardrails
+
+- **Scope:** Change only what was asked. No unrelated refactoring.
+- **Dependencies:** Ask before adding any package.
+- **Bugs:** Reproduce the problem and find its cause before changing code.
+- **Secrets:** Never modify or commit `.env` files, API keys, or credentials.
+- **Access:** The app has no login. It is for the home network only; never expose it to the internet.
+- **Docs:** If you change how the app is run or deployed, update this file and `README.md` in the same change.

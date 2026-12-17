@@ -43,28 +43,7 @@ Any invalid URL path loads the Image Converter and changes the URL to `/tools/im
 
 ## Running the Application
 
-### Recommended: Use `dev.py` (Auto-watch mode)
-```powershell
-python dev.py
-```
-This runs both frontend and backend with hot-reload on a single port (8000).
-
-### Manual Start (2 terminals)
-**Terminal 1 - Backend:**
-```bash
-python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
-**Terminal 2 - Frontend:**
-```bash
-npm --prefix frontend run dev
-```
-
-### Build for Production
-```powershell
-npm.cmd --prefix frontend run build
-python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
-```
+See [README.md](README.md). Everything runs on port 8000.
 
 ## API Endpoints
 

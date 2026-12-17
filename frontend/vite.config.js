@@ -1,23 +1,8 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
+// No dev server or proxy on purpose: FastAPI serves the build on port 8000.
+// Run the app with `python dev.py` from the repo root.
 export default defineConfig({
   plugins: [react()],
-  server: {
-    proxy: {
-      '/convert': {
-        target: 'http://127.0.0.1:8000',
-        changeOrigin: true
-      },
-      '/download': {
-        target: 'http://127.0.0.1:8000',
-        changeOrigin: true
-      },
-      '/api': {
-        target: 'http://127.0.0.1:8000',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '')
-      }
-    }
-  }
-})
+});

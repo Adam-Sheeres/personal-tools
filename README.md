@@ -1,83 +1,58 @@
 # Personal Tools
 
-A collection of personal tools for common tasks like image conversion.
+Personal tools in one small web app. Image conversion (JPG, PNG, WebP) works now; upscaling, text extraction, and PDF tools are planned.
 
-## Features
+FastAPI serves both the API and the React frontend on one port: **8000**.
 
-- WebP to JPG conversion (and other formats)
-- Simple UI
-- Containerized deployment
+## Run it on your PC
 
-## Development & Reloading
-
-### Local Development (Recommended for Coding)
-
-**First-time setup:**
+First time only:
 
 ```bash
 pip install -r backend/requirements.txt
 npm --prefix frontend install
 ```
 
-_(On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is disabled.)_
+_(In PowerShell, use `npm.cmd` if `npm` is blocked.)_
 
-**Run Everything on One Port (`http://localhost:8000`, 1 command):**
+Then:
 
 ```bash
 python dev.py
 ```
 
-Then open **`http://localhost:8000`** in your browser.
+Open **http://localhost:8000**. Backend changes restart the server and frontend changes rebuild the page; refresh the browser to see them. `Ctrl+C` stops everything.
 
-- **Single port (`8000`):** FastAPI serves both the React UI (`frontend/dist`) and the backend API (`/convert`, `/download`).
-- **Auto-reloads on changes:** Backend changes reload automatically via `uvicorn --reload`; frontend changes rebuild `frontend/dist` automatically via `vite build --watch` (refresh the browser tab to see frontend edits).
-- **Clean shutdown:** Stopping `dev.py` (`Ctrl+C` or closing the terminal) automatically terminates all child processes (backend reloader, worker, and Vite watcher) so nothing is left lingering on port `8000`.
+## Deploy on Proxmox
 
-<details>
-<summary>Alternative: Run manually without dev.py (2 commands)</summary>
+Everything is built inside Docker, so the server only needs Docker and Git.
 
-1. **Build the Frontend:**
+1. **Create a container** in Proxmox: Debian, unprivileged, 2 GB RAM, 8 GB disk. Under **Options > Features**, turn on **nesting** and **keyctl**, which Docker needs. Under **Options**, turn on **Start at boot**. (Proxmox recommends a VM for Docker. If the container gives you trouble, the same steps work in a Debian VM.)
+2. **Install Docker and Git** in it:
 
    ```bash
-   npm --prefix frontend run build
+   apt update && apt install -y git curl
+   curl -fsSL https://get.docker.com | sh
    ```
 
-2. **Start the Backend:**
+3. **Start the app:**
 
    ```bash
-   python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+   git clone <your-repo-url> personal-tools
+   cd personal-tools
+   docker compose up --build -d
    ```
 
-   Then open `http://localhost:8000` in your browser.
+4. Open `http://<container-ip>:8000` from any device on your network. Reserve that IP in your router so it doesn't change.
 
-</details>
+It starts again by itself after a crash or reboot. Uploaded and converted files are temporary and are deleted after one to two hours.
 
-### Docker Development
+**Update it** from inside the `personal-tools` folder:
 
-1. **Build the Frontend & Start the Project:**
+```bash
+git pull && docker compose up --build -d
+```
 
-   ```bash
-   npm --prefix frontend run build
-   docker-compose up --build -d
-   ```
+**See what's wrong:** `docker compose logs --tail 50`
 
-2. **Reloading Changes:**
-   Changes to your code files won't take effect automatically in a standard Docker container unless volumes are mapped for the source code. To apply changes (rebuild the frontend if you edited files in `frontend/`):
-
-   ```bash
-   npm --prefix frontend run build
-   docker-compose up --build -d
-   ```
-
-   _(This will rebuild the image and restart the container with your new code)._
-
-## Deployment
-
-To push to your home server:
-
-1. Build the frontend locally (`npm --prefix frontend run build`) so `frontend/dist` is included, or build it before packaging.
-2. Copy the project folder to your server.
-3. Run `docker-compose up --build -d`.
-4. Access the UI via your server's IP address on port `8000`.
-
-Note: The frontend uses relative paths to communicate with the backend, so it works seamlessly on any host.
+**Keep it private:** there is no login, so don't forward port 8000 on your router. To use it away from home, connect through a VPN such as Tailscale or WireGuard.

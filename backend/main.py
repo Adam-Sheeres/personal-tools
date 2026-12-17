@@ -1,7 +1,6 @@
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
 import shutil
 import os
@@ -39,23 +38,16 @@ threading.Thread(target=cleanup_uploads, daemon=True).start()
 
 app = FastAPI(title="Personal Tools API")
 
-# Enable CORS for frontend access
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 @app.get("/")
 async def read_index():
     # Serve the built Vite frontend from frontend/dist
     dist_path = "frontend/dist/index.html"
     if os.path.exists(dist_path):
-        return FileResponse(dist_path)
+        # Always revalidate: an outdated cached page points at deleted /assets files
+        return FileResponse(dist_path, headers={"Cache-Control": "no-cache"})
 
     return {
-        "message": "Frontend not built. Run 'npm --prefix frontend run build' to serve from FastAPI, or run 'npm --prefix frontend run dev' for the Vite dev server."
+        "message": "Frontend not built. Start the app with 'python dev.py', or run 'npm --prefix frontend run build'."
     }
 
 SUPPORTED_FORMATS: dict[str, tuple[Optional[str], str]] = {
