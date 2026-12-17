@@ -1,5 +1,5 @@
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
@@ -57,6 +57,31 @@ async def read_index():
     return {
         "message": "Frontend not built. Run 'npm --prefix frontend run build' to serve from FastAPI, or run 'npm --prefix frontend run dev' for the Vite dev server."
     }
+
+# Tool routes with unique paths
+@app.get("/tools/image-converter")
+async def get_image_converter():
+    """Redirect image converter requests to the main app with tool-specific path."""
+    return JSONResponse(
+        status_code=307,
+        headers={"Location": "/"},
+    )
+
+@app.get("/tools/upscaler")
+async def get_upscaler():
+    """Upscaler tool - placeholder route."""
+    return JSONResponse(
+        status_code=302,
+        headers={"Location": "/"},
+    )
+
+@app.get("/tools/pdf-tool")
+async def get_pdf_tool():
+    """PDF Tool - placeholder route."""
+    return JSONResponse(
+        status_code=302,
+        headers={"Location": "/"},
+    )
 
 SUPPORTED_FORMATS: dict[str, tuple[Optional[str], str]] = {
     "jpg": ("RGB", "JPEG"),

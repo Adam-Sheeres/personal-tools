@@ -1,17 +1,29 @@
 import React from 'react';
 
-const Button = ({ children, variant = 'primary', onClick, className = '', ...props }) => {
+const Button = ({ children, variant = 'generic', onClick, className = '', ...props }) => {
+  const baseStyles = "inline-flex items-center justify-center px-4 py-2 rounded-md font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed";
+  
   const variants = {
-    primary: "bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary)]/90 focus:ring-[var(--color-primary)]",
-    secondary: "bg-[var(--color-secondary)] text-white hover:bg-[var(--color-secondary)]/90 focus:ring-[var(--color-secondary)]",
-    outline: `border border-[var(--color-border)] bg-transparent hover:bg-stone-50 text-[var(--color-text)]`,
-    danger: "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500"
+    generic: `bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary)]/90 focus:ring-[var(--color-primary)]`,
+    secondary: `bg-stone-200 text-stone-700 hover:bg-stone-300 focus:ring-stone-400`,
+    action: `bg-[var(--color-primary)] text-white shadow-sm hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm focus:ring-[var(--color-primary)]`
+  };
+
+  const handleActionClick = () => {
+    // Add click animation class that will be removed after animation completes
+    const button = event.currentTarget;
+    if (button && button.classList) {
+      button.classList.add('animate-click');
+      setTimeout(() => {
+        button.classList.remove('animate-click');
+      }, 300);
+    }
   };
 
   return (
     <button
-      className={`inline-flex items-center justify-center px-4 py-2 rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant]} ${className}`}
-      onClick={onClick}
+      className={`${baseStyles} ${variants[variant]} ${className}`}
+      onClick={onClick || handleActionClick}
       {...props}
     >
       {children}

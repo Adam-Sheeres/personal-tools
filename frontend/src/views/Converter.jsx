@@ -55,21 +55,27 @@ const Converter = () => {
     <div className="p-8 max-w-2xl mx-auto">
       <Card title="Image Converter" subtitle="Convert images to your desired format instantly.">
         <div className="space-y-6">
+          {/* File Selection */}
           <div>
-            <label className="block text-sm font-medium mb-2">Select File</label>
-            <input 
-              type="file" 
-              onChange={handleFileChange} 
-              className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-            />
+            <label className={`block text-sm font-medium mb-2`} style={{ color: 'var(--color-text)' }}>Select File</label>
+            <Button variant="secondary" className="w-full justify-center">
+              Choose File
+              <input 
+                type="file" 
+                onChange={handleFileChange} 
+                accept="image/*"
+                className="absolute left-[-9999px]"
+              />
+            </Button>
           </div>
           
+          {/* Target Format */}
           <div>
-            <label className="block text-sm font-medium mb-2">Target Format</label>
+            <label className={`block text-sm font-medium mb-2`} style={{ color: 'var(--color-text)' }}>Target Format</label>
             <select 
               value={targetFormat}
               onChange={(e) => setTargetFormat(e.target.value)}
-              className="w-full p-2 border border-gray-300 rounded-md"
+              className={`w-full p-2.5 border border-[var(--color-border)] rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20`}
             >
               <option value="jpg">JPG</option>
               <option value="png">PNG</option>
@@ -77,12 +83,19 @@ const Converter = () => {
             </select>
           </div>
 
+          {/* Convert Button */}
           <Button onClick={handleConvert} className="w-full">
             Convert & Download
           </Button>
 
-          {status && <p className="text-center mt-4 text-sm font-medium">{status}</p>}
+          {/* Status Messages */}
+          {status && (
+            <p className={`text-center mt-4 text-sm font-medium`} style={{ color: status.includes('Error') ? '#dc2626' : 'var(--color-secondary)' }}>
+              {status}
+            </p>
+          )}
           
+          {/* Download Link */}
           {downloadUrl && (
             <div className="mt-4 text-center">
               <a 
@@ -90,7 +103,7 @@ const Converter = () => {
                 download
                 target="_blank" 
                 rel="noreferrer"
-                className="text-blue-600 underline font-bold"
+                className={`text-[var(--color-primary)] underline font-medium hover:text-[var(--color-primary)]/80`}
               >
                 Click here to download your file
               </a>
