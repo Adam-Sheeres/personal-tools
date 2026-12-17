@@ -1,82 +1,27 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Personal Tools</title>
     <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-100 min-h-screen flex items-center justify-center">
-    <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
-        <h1 class="text-2xl font-bold mb-6 text-center">Personal Tools</h1>
-        
-        <div class="space-y-4">
-            <div>
-                <label class="block text-sm font-medium text-gray-700">Upload Image (WebP, JPG, PNG)</label>
-                <input type="file" id="fileInput" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2">
-            </div>
-            
-            <div>
-                <label class="block text-sm font-medium text-gray-700">Convert to</label>
-                <select id="targetFormat" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2">
-                    <option value="jpg">JPG</option>
-                    <option value="jpeg">JPG</option>
-                    <option value="png">PNG</option>
-                    <option value="webp">WebP</option>
-                </select>
-            </div>
-
-            <button onclick="handleUpload()" id="uploadBtn" class="w-full bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700 transition">
-                Convert & Download
-            </button>
-        </div>
-
-        <div id="status" class="mt-4 text-center text-sm text-gray-600"></div>
-        <div id="downloadArea" class="mt-4 text-center"></div>
-    </div>
-
-    <script>
-        async function handleUpload() {
-            const fileInput = document.getElementById('fileInput');
-            const targetFormat = document.getElementById('targetFormat').value;
-            const status = document.getElementById('status');
-            const downloadArea = document.getElementById('downloadArea');
-            const btn = document.getElementById('uploadBtn');
-
-            if (!fileInput.files[0]) {
-                status.innerText = "Please select a file first.";
-                return;
-            }
-
-            const file = fileInput.files[0];
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('target_format', targetFormat);
-
-            status.innerText = "Processing...";
-            btn.disabled = true;
-            downloadArea.innerHTML = "";
-
-            try {
-                const response = await fetch('/convert', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    status.innerText = "Success!";
-                    downloadArea.innerHTML = `<a href="http://localhost:8000${data.download_url}" target="_blank" class="text-blue-600 underline">Download ${data.filename}</a>`;
-                } else {
-                    const error = await response.json();
-                    status.innerText = "Error: " + error.detail;
-                }
-            } catch (err) {
-                status.innerText = "Error: Could not connect to backend.";
-            } finally {
-                btn.disabled = false;
-            }
-        }
-    </script>
-</body>
+    <style>
+      :root {
+        --color-primary: #2563eb;
+        --color-secondary: #64748b;
+        --color-background: #f8fafc;
+        --color-surface: #ffffff;
+        --color-border: #e2e8f0;
+        --color-text: #1e293b;
+      }
+      body {
+        background-color: var(--color-background);
+        color: var(--color-text);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>

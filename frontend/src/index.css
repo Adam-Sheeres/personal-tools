@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #2563eb;
+  --color-secondary: #64748b;
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-border: #e2e8f0;
+  --color-text: #1e293b;
+}
+
+body {
+  margin: 0;
+  font-family: inter, sans-serif;
+  background-color: var(--color-background);
+  color: var(--color-text);
+}

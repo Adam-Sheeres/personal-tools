@@ -5,39 +5,39 @@ This file provides context, rules, and instructions for AI coding assistants and
 ## Project Overview
 
 * **Project Name:** personal-tools
-* **Description:** This application consists of a few personal tools for miscelaneous tasks, such as file conversion, pdf work, etc.
+* **Description:** This application consists of a few personal tools for miscellaneous tasks, such as image conversion (WebP to JPG, etc.), file processing, and other utility functions.
 * **Tech Stack:**
-  * Backend: Python
-  * Framework: FastAPI
-  * Image Processing: Pillow
-  * Web Server: Uvicorn
+  * Backend: Python, FastAPI, Pillow
+  * Frontend: React, Vite, Tailwind CSS
+  * Deployment: Docker, Docker Compose
 
 ## Setup & Commands
 
 Use these commands to build, test, and run the project locally:
 
-* **Install Dependencies:** `pip install -r backend/requirements.txt`
-* **Create a Virtual Environment:** `python -m venv venv`
-* **Run Tests:** `npm test`
-* **Lint & Format:** `npm run lint`
+* **Install Dependencies (Local):** `pip install -r backend/requirements.txt`
+* **Run Backend (Local):** `uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload`
+* **Run with Docker:** `docker-compose up --build -d`
+* **Stop Docker:** `docker-compose down`
 
 ## Code Style & Conventions
-
-* **Formatting:** Follow the rules defined in `.prettierrc` and `.eslintrc`.
-* **Naming:** Use `camelCase` for variables and functions, `PascalCase` for components and classes, and `UPPER_SNAKE_CASE` for constants.
-* **Typing:** Prefer strict TypeScript types; avoid using `any` unless strictly necessary and documented.
-* **Modularity:** Keep functions small and single-purpose. Extract reusable logic into custom hooks or utility files.
+* **Formatting:** Follow standard PEP 8 guidelines for Python.
+* **Naming:** Use `snake_case` for Python variables and functions.
+* **Typing:** Use Python type hints where possible.
+* **Modularity:** Keep backend routes and processing logic separated. Use utility functions for heavy image manipulation.
 
 ## Architecture & Directory Structure
-
-* `/src/components` - Reusable UI components.
-* `/src/pages` or `/src/app` - Route definitions and page-level views.
-* `/src/lib` or `/src/utils` - Helper functions, API clients, and shared logic.
-* `/tests` - Unit and integration tests mirroring the `/src` structure.
+* `/backend` - FastAPI API, requirements, and logic.
+* `/frontend` - React application (Vite).
+    * `/src/components` - Reusable UI components.
+    * `/src/views` - Tool-specific views.
+    * `/src/theme.js` - Centralized color and theme configuration.
+* `/uploads` - Temporary storage for processed files (cleaned automatically).
+* `Dockerfile` - Container configuration.
+* `docker-compose.yml` - Orchestration for local and server deployment.
 
 ## Agent Guidelines & Guardrails
-
-* **Testing:** Always write or update unit tests when modifying core business logic or fixing bugs. Ensure all tests pass before concluding a task.
+* **Testing:** Ensure the conversion logic handles common errors (e.g., non-image files) gracefully.
 * **Dependencies:** Do not install new third-party packages without explicitly asking for confirmation first.
 * **Safety:** Never modify or commit `.env` files, API keys, or sensitive credentials.
 * **Scope:** Keep changes focused on the specific task requested. Avoid unrelated refactoring unless explicitly asked.
