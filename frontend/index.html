@@ -20,6 +20,7 @@
                 <label class="block text-sm font-medium text-gray-700">Convert to</label>
                 <select id="targetFormat" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2">
                     <option value="jpg">JPG</option>
+                    <option value="jpeg">JPG</option>
                     <option value="png">PNG</option>
                     <option value="webp">WebP</option>
                 </select>
@@ -57,7 +58,7 @@
             downloadArea.innerHTML = "";
 
             try {
-                const response = await fetch('http://localhost:8000/convert', {
+                const response = await fetch('/convert', {
                     method: 'POST',
                     body: formData
                 });

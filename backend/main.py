@@ -42,11 +42,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.get("/")
+async def read_index():
+    return FileResponse("frontend/index.html")
+
 @app.post("/convert")
 async def convert_image(file: UploadFile = File(...), target_format: Optional[str] = None):
     # Generate unique filename
     file_id = str(uuid.uuid4())
-    input_path = os.path.join(UPLOAD_DIR, f"input_{file_id}_{file.filename}")
+    # Use a sanitized version of the filename
+    filename = file.filename.replace(" ", "_").replace("/", "_")
+    input_path = os.path.join(UPLOAD_DIR, f"input_{file_id}_{filename}")
     
     try:
         # Save uploaded file
@@ -54,36 +60,49 @@ async def convert_image(file: UploadFile = File(...), target_format: Optional[st
             shutil.copyfileobj(file.file, buffer)
         
         # Open image to detect type and perform conversion
-        with Image.open(input_path) as img:
-            # Determine target format
-            # Default to jpg if webp is uploaded and no format specified, 
-            # or whatever the user wants.
-            target_ext = target_format.lower() if target_format else "jpg"
-            if target_ext not in ["jpg", "jpeg", "png", "webp"]:
-                target_ext = "jpg"
-            
-            output_filename = f"output_{file_id}.{target_ext}"
-            output_path = os.path.join(UPLOAD_DIR, output_filename)
-            
-            # Convert and save
-            # Ensure RGB for JPG
-            if target_ext in ["jpg", "jpeg"]:
-                img = img.convert("RGB")
-            
-            img.save(output_path, target_ext)
-            
-            # Cleanup input file
-            os.remove(input_path)
-            
-            return {
-                "message": "Conversion successful",
-                "download_url": f"/download/{output_filename}",
-                "filename": output_filename
-            }
+        try:
+            with Image.open(input_path) as img:
+                # Determine target format
+                target_ext = target_format.lower() if target_format else "jpg"
+                if target_ext not in ["jpg", "jpeg", "png", "webp"]:
+                    target_ext = "jpg"
+                
+                output_filename = f"output_{file_id}.{target_ext}"
+                output_path = os.path.join(UPLOAD_DIR, output_filename)
+                
+                # Handle conversion logic
+                # If converting to JPG/JPEG, we must ensure it's in RGB mode
+                # This handles PNGs with transparency (RGBA) or indexed colors (P)
+                if target_ext in ["jpg", "jpeg"]:
+                    img = img.convert("RGB")
+                
+                # Save the image
+                img.save(output_path, target_ext)
+                print(f"Successfully converted {input_path} to {output_path}")
+                
+                # Cleanup input file
+                if os.path.exists(input_path):
+                    os.remove(input_path)
+                
+                return {
+                    "message": "Conversion successful",
+                    "download_url": f"/download/{output_filename}",
+                    "filename": output_filename
+                }
+        except (IOError, SyntaxError) as e:
+            # This usually happens if the file is not a valid image
+            if os.path.exists(input_path):
+                os.remove(input_path)
+            print(f"Image error: {e}")
+            raise HTTPException(status_code=400, detail="The uploaded file is not a valid image.")
+        except Exception as e:
+            print(f"Processing error: {e}")
+            raise HTTPException(status_code=500, detail=f"Processing error: {str(e)}")
             
     except Exception as e:
         if os.path.exists(input_path):
             os.remove(input_path)
+        print(f"Unexpected error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/download/{filename}")
@@ -93,7 +112,3 @@ async def download_file(filename: str):
         return FileResponse(file_path, media_type="application/octet-stream", filename=filename)
     else:
         raise HTTPException(status_code=404, detail="File not found")
-
-@app.get("/")
-async def root():
-    return {"message": "Personal Tools API is running"}
