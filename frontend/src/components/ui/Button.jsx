@@ -2,9 +2,9 @@ import React from 'react';
 
 const Button = ({ children, variant = 'primary', onClick, className = '', ...props }) => {
   const variants = {
-    primary: "bg-emerald-600 text-white hover:bg-emerald-700 focus:ring-emerald-500",
-    secondary: "bg-stone-600 text-white hover:bg-stone-700 focus:ring-stone-500",
-    outline: "border border-stone-300 bg-transparent hover:bg-stone-50 text-stone-800",
+    primary: "bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary)]/90 focus:ring-[var(--color-primary)]",
+    secondary: "bg-[var(--color-secondary)] text-white hover:bg-[var(--color-secondary)]/90 focus:ring-[var(--color-secondary)]",
+    outline: `border border-[var(--color-border)] bg-transparent hover:bg-stone-50 text-[var(--color-text)]`,
     danger: "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500"
   };
 

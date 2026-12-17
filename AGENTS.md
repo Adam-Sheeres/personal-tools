@@ -18,13 +18,13 @@ Use these commands to build, test, and run the project locally:
 - **First-Time Dependency Install:**
   - Backend: `pip install -r backend/requirements.txt`
   - Frontend: `npm --prefix frontend install`
-- **Run Locally on `http://localhost:8000` (2 commands — built UI served by FastAPI):**
+- **Run Locally on `http://localhost:8000` (1 command — recommended):**
+  - `python dev.py`
+  - Runs FastAPI (`uvicorn --reload`) + `vite build --watch` on **one port (`8000`)**. Python and frontend edits auto-reload/rebuild, and stopping `dev.py` terminates all child processes automatically (via Windows Job Object / POSIX process group).
+- **Run Manually without Watcher (2 commands on `http://localhost:8000`):**
   1. `npm --prefix frontend run build`
   2. `python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload`
-- **Run Locally with Vite Hot Reload on `http://localhost:5173` (2 commands, separate terminals):**
-  1. `python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload`
-  2. `npm --prefix frontend run dev`
-- **Windows PowerShell Note:** If `npm` fails with a `.ps1` execution-policy error, use `npm.cmd` instead (e.g., `npm.cmd --prefix frontend run build`).
+- **Windows PowerShell Note:** If `npm` fails with a `.ps1` execution-policy error, use `npm.cmd` instead (e.g., `npm.cmd --prefix frontend run build`). `python dev.py` uses `npm.cmd` automatically.
 - **Run with Docker:** `docker-compose up --build -d` (requires `frontend/dist` to be built first unless the Dockerfile builds it)
 - **Stop Docker:** `docker-compose down`
 
@@ -35,7 +35,7 @@ Use these commands to build, test, and run the project locally:
 - **Typing:** Use Python type hints where possible.
 - **Modularity:** Keep backend routes and processing logic separated. Use utility functions for heavy image manipulation.
 - **Frontend Imports:** Components in `frontend/src/components/common/` or `frontend/src/components/layout/` must import UI primitives from `../ui/*` (not `./ui/*`). Views in `frontend/src/views/` import from `../components/...`. Always verify with `npm --prefix frontend run build` after frontend edits.
-- **Frontend Serving & Proxy:** Do not open `frontend/index.html` directly via `file://` or serve unbundled `.jsx` from FastAPI—browsers require Vite to bundle JSX and bare module imports (`react`, etc.). FastAPI serves `frontend/dist/index.html` and mounts `frontend/dist/assets` at `/assets` on port `8000`. In Vite dev mode (port `5173`), `frontend/vite.config.js` proxies `/convert`, `/download`, and `/api` to `http://localhost:8000`.
+- **Frontend Serving:** Do not open `frontend/index.html` directly via `file://` or serve unbundled `.jsx` from FastAPI—browsers require Vite to bundle JSX and bare module imports (`react`, etc.). FastAPI serves `frontend/dist/index.html` and `/assets/*` dynamically on port `8000`, while `dev.py` keeps `frontend/dist` updated via `vite build --watch`. (Optional: if you ever run standalone `npm --prefix frontend run dev` on port `5173`, `frontend/vite.config.js` proxies `/convert`, `/download`, and `/api` to `http://127.0.0.1:8000`.)
 
 ## Architecture & Directory Structure
 

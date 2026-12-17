@@ -1,16 +1,21 @@
-"""Start both the FastAPI backend and Vite frontend with a single command."""
+"""Start the single-port Personal Tools dev environment (FastAPI + Vite watch)."""
 
 from __future__ import annotations
 
+import atexit
+import ctypes
+from ctypes import wintypes
 import os
 from pathlib import Path
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
 
 REPO_ROOT = Path(__file__).resolve().parent
+PORT = 8000
 
 
 def find_npm() -> str | None:
@@ -23,8 +28,86 @@ def find_npm() -> str | None:
     return None
 
 
+def is_port_in_use(port: int) -> bool:
+    """Return True if a local server is already listening on the given port."""
+    for family, addr in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+        try:
+            with socket.socket(family, socket.SOCK_STREAM) as sock:
+                sock.settimeout(0.3)
+                if sock.connect_ex((addr, port)) == 0:
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def create_kill_on_close_job() -> int | None:
+    """Create a Windows Job Object that terminates all assigned processes on close."""
+    if os.name != "nt":
+        return None
+
+    class IoCounters(ctypes.Structure):
+        _fields_ = [
+            ("ReadOperationCount", ctypes.c_uint64),
+            ("WriteOperationCount", ctypes.c_uint64),
+            ("OtherOperationCount", ctypes.c_uint64),
+            ("ReadTransferCount", ctypes.c_uint64),
+            ("WriteTransferCount", ctypes.c_uint64),
+            ("OtherTransferCount", ctypes.c_uint64),
+        ]
+
+    class JobObjectBasicLimitInformation(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class JobObjectExtendedLimitInformation(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", JobObjectBasicLimitInformation),
+            ("IoInfo", IoCounters),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    job_handle = kernel32.CreateJobObjectW(None, None)
+    if not job_handle:
+        return None
+
+    info = JobObjectExtendedLimitInformation()
+    info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    ok = kernel32.SetInformationJobObject(
+        job_handle,
+        9,  # JobObjectExtendedLimitInformation
+        ctypes.byref(info),
+        ctypes.sizeof(info),
+    )
+    if not ok:
+        kernel32.CloseHandle(job_handle)
+        return None
+    return int(job_handle)
+
+
+def assign_to_job(job_handle: int | None, proc: subprocess.Popen[bytes]) -> None:
+    """Assign a subprocess handle to the Windows Job Object if available."""
+    if os.name != "nt" or not job_handle:
+        return
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.AssignProcessToJobObject(wintypes.HANDLE(job_handle), wintypes.HANDLE(proc._handle))
+
+
 def stop_process(proc: subprocess.Popen[bytes] | None) -> None:
-    """Terminate a subprocess and its child processes."""
+    """Terminate a subprocess and its entire child process tree."""
     if proc is None or proc.poll() is not None:
         return
 
@@ -48,7 +131,7 @@ def stop_process(proc: subprocess.Popen[bytes] | None) -> None:
 
 
 def main() -> int:
-    """Launch backend and frontend dev servers and stop both on exit."""
+    """Run FastAPI (--reload) and Vite (--watch) on a single localhost:8000 port."""
     node_modules = REPO_ROOT / "frontend" / "node_modules"
     if not node_modules.exists():
         print(
@@ -62,6 +145,15 @@ def main() -> int:
         print("Could not find 'npm' on PATH. Please install Node.js.", file=sys.stderr)
         return 1
 
+    if is_port_in_use(PORT):
+        print(
+            f"Port {PORT} is already in use by another process. "
+            "Stop the existing server before running dev.py.",
+            file=sys.stderr,
+        )
+        return 1
+
+    frontend_watch_cmd = [npm_bin, "--prefix", "frontend", "run", "build", "--", "--watch"]
     backend_cmd = [
         sys.executable,
         "-m",
@@ -70,45 +162,66 @@ def main() -> int:
         "--host",
         "0.0.0.0",
         "--port",
-        "8000",
+        str(PORT),
         "--reload",
     ]
-    frontend_cmd = [npm_bin, "--prefix", "frontend", "run", "dev"]
 
     popen_kwargs: dict[str, object] = {"cwd": REPO_ROOT}
     if os.name != "nt":
         popen_kwargs["start_new_session"] = True
 
-    print("Starting Personal Tools...")
-    print("  Frontend (Vite): http://localhost:5173")
-    print("  Backend  (API):  http://localhost:8000")
-    print("Press Ctrl+C to stop both servers.\n")
+    print(f"Starting Personal Tools on http://localhost:{PORT} ...")
+    print("  - Backend:  FastAPI + uvicorn (--reload)")
+    print("  - Frontend: Vite build (--watch -> frontend/dist)")
+    print("Press Ctrl+C to stop everything.\n")
 
-    backend_proc: subprocess.Popen[bytes] | None = None
-    frontend_proc: subprocess.Popen[bytes] | None = None
+    job_handle = create_kill_on_close_job()
+    processes: list[subprocess.Popen[bytes]] = []
+
+    def cleanup() -> None:
+        for proc in reversed(processes):
+            stop_process(proc)
+        if os.name == "nt" and job_handle:
+            ctypes.WinDLL("kernel32", use_last_error=True).CloseHandle(
+                wintypes.HANDLE(job_handle)
+            )
+
+    atexit.register(cleanup)
+
+    def handle_signal(_signum: int, _frame: object) -> None:
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGINT, handle_signal)
+    signal.signal(signal.SIGTERM, handle_signal)
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, handle_signal)
 
     try:
+        frontend_proc = subprocess.Popen(frontend_watch_cmd, **popen_kwargs)
+        assign_to_job(job_handle, frontend_proc)
+        processes.append(frontend_proc)
+
         backend_proc = subprocess.Popen(backend_cmd, **popen_kwargs)
-        frontend_proc = subprocess.Popen(frontend_cmd, **popen_kwargs)
+        assign_to_job(job_handle, backend_proc)
+        processes.append(backend_proc)
 
         while True:
             backend_code = backend_proc.poll()
             if backend_code is not None:
-                print(f"\nBackend exited with code {backend_code}. Stopping frontend...")
+                print(f"\nBackend exited with code {backend_code}. Stopping watcher...")
                 return backend_code
 
             frontend_code = frontend_proc.poll()
             if frontend_code is not None:
-                print(f"\nFrontend exited with code {frontend_code}. Stopping backend...")
+                print(f"\nFrontend watcher exited with code {frontend_code}. Stopping backend...")
                 return frontend_code
 
             time.sleep(0.5)
     except KeyboardInterrupt:
-        print("\nShutting down backend and frontend...")
+        print("\nShutting down Personal Tools...")
         return 0
     finally:
-        stop_process(frontend_proc)
-        stop_process(backend_proc)
+        cleanup()
 
 
 if __name__ == "__main__":

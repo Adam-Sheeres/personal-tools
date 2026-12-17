@@ -21,20 +21,20 @@ npm --prefix frontend install
 
 _(On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is disabled.)_
 
-**Run Both Frontend & Backend (1 command):**
+**Run Everything on One Port (`http://localhost:8000`, 1 command):**
 
 ```bash
 python dev.py
 ```
 
-Then open **`http://localhost:5173`** in your browser.
+Then open **`http://localhost:8000`** in your browser.
 
-- Starts the Vite dev server (`http://localhost:5173`) and FastAPI backend (`http://localhost:8000`) together with live reloading.
-- Vite proxies `/convert`, `/download`, and `/api` to `http://localhost:8000`.
-- Press `Ctrl+C` to stop both servers.
+- **Single port (`8000`):** FastAPI serves both the React UI (`frontend/dist`) and the backend API (`/convert`, `/download`).
+- **Auto-reloads on changes:** Backend changes reload automatically via `uvicorn --reload`; frontend changes rebuild `frontend/dist` automatically via `vite build --watch` (refresh the browser tab to see frontend edits).
+- **Clean shutdown:** Stopping `dev.py` (`Ctrl+C` or closing the terminal) automatically terminates all child processes (backend reloader, worker, and Vite watcher) so nothing is left lingering on port `8000`.
 
 <details>
-<summary>Alternative: Serve built UI directly on http://localhost:8000 (2 commands)</summary>
+<summary>Alternative: Run manually without dev.py (2 commands)</summary>
 
 1. **Build the Frontend:**
 

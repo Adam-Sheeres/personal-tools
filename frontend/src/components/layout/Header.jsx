@@ -3,10 +3,10 @@ import SearchBar from '../common/SearchBar';
 
 const Header = ({ onSearch }) => {
   return (
-    <header className="h-16 border-b border-slate-200 bg-white flex">
+    <header className="h-16 border-b border-[var(--color-border)] bg-white flex">
       {/* Left section - Title */}
-      <div className="w-64 flex items-center px-5 py-3.5 border-r border-slate-200">
-        <h1 className="text-xl font-semibold text-blue-600 whitespace-nowrap tracking-tight">
+      <div className="w-64 flex items-center px-5 py-3.5 border-r border-[var(--color-border)]">
+        <h1 className={`text-xl font-semibold whitespace-nowrap tracking-tight`} style={{ color: 'var(--color-primary)' }}>
           Personal Tools
         </h1>
       </div>

@@ -3,10 +3,10 @@ import ToolItem from '../common/ToolItem';
 
 const Sidebar = ({ tools, activeTool, onToolSelect }) => {
   return (
-    <div className="w-64 border-r border-slate-200 bg-white h-screen p-4 flex-shrink-0">
+    <div className="w-64 border-r border-[var(--color-border)] bg-white h-screen p-4 flex-shrink-0">
       <nav className="space-y-1">
         {/* Tools heading */}
-        <p className="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 ml-1">
+        <p className={`px-3 text-xs font-semibold uppercase tracking-wide mb-2 ml-1`} style={{ color: 'var(--color-secondary)' }}>
           Tools
         </p>
         {tools.map((tool) => (
