@@ -3,35 +3,18 @@
 @tailwind utilities;
 
 :root {
-  --color-primary: #059669;
+  --color-primary: #047857;
   --color-secondary: #57534e;
   --color-background: #fafaf9;
   --color-surface: #ffffff;
   --color-border: #e7e5e4;
   --color-text: #292524;
-  --radius: 0.5rem;
-  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -0.4px rgb(0 0 0 / 0.1);
 }
 
 body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu,
+    Cantarell, sans-serif;
   background-color: var(--color-background);
   color: var(--color-text);
-}
-
-/* Button animations */
-@keyframes click {
-  0% { transform: scale(1); }
-  50% { transform: scale(0.98); }
-  100% { transform: scale(1); }
-}
-
-.animate-click {
-  animation: click 200ms ease-in-out;
-}
-
-/* Smooth transitions for hover effects */
-button:hover {
-  transition-duration: 150ms;
 }

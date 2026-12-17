@@ -1,93 +1,93 @@
-import React, { useState } from 'react';
-
-// Inline Card component to avoid import resolution issues
-const Card = ({ children, title, subtitle, className = "" }) => {
-  return (
-    <div className={`bg-white rounded-lg p-6 shadow-sm border border-stone-200 ${className}`}>
-      {(title || subtitle) && (
-        <div className="mb-4">
-          {title && <h2 className="text-base font-semibold text-stone-800">{title}</h2>}
-          {subtitle && <p className="text-sm text-stone-500 mt-1">{subtitle}</p>}
-        </div>
-      )}
-      {children}
-    </div>
-  );
-};
-
+import React, { useEffect, useState } from 'react';
+import Card from './components/ui/Card';
 import Header from './components/layout/Header';
 import Sidebar from './components/layout/Sidebar';
 import Converter from './views/Converter';
 import ConverterImageTextExtraction from './views/converter-image-text-extraction';
 
-// Map tool IDs to their full paths and labels
+const ComingSoon = ({ title, subtitle }) => (
+  <Card title={title} subtitle={subtitle}>
+    <p className="py-8 text-center text-secondary">Coming soon</p>
+  </Card>
+);
+
+// To add a tool, add an entry here. The first one is the default.
 const TOOLS = [
-  { id: 'converter', label: 'Image Converter', path: '/tools/image-converter' },
-  { id: 'upscaler', label: 'Image Upscaler', path: '/tools/upscaler' },
-  { id: 'text-extractor', label: 'Text Extraction', path: '/tools/text-extraction' },
-  { id: 'pdf-tool', label: 'PDF Tool', path: '/tools/pdf-tool' },
+  {
+    label: 'Image Converter',
+    path: '/tools/image-converter',
+    view: <Converter />,
+  },
+  {
+    label: 'Image Upscaler',
+    path: '/tools/upscaler',
+    view: (
+      <ComingSoon
+        title="Image Upscaler"
+        subtitle="Increase the resolution of an image."
+      />
+    ),
+  },
+  {
+    label: 'Text Extraction',
+    path: '/tools/text-extraction',
+    view: <ConverterImageTextExtraction />,
+  },
+  {
+    label: 'PDF Tool',
+    path: '/tools/pdf-tool',
+    view: (
+      <ComingSoon
+        title="PDF Tool"
+        subtitle="Merge, split, and edit PDF files."
+      />
+    ),
+  },
 ];
 
 function App() {
-  const [activeTool, setActiveTool] = useState('converter');
+  const [path, setPath] = useState(window.location.pathname);
   const [searchTerm, setSearchTerm] = useState('');
 
-  const filteredTools = TOOLS.filter(tool => 
-    tool.label.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    tool.id.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const activeTool =
+    TOOLS.find((tool) => tool.path === path.replace(/\/+$/, '')) || TOOLS[0];
 
-  const getActiveTool = () => TOOLS.find(tool => tool.id === activeTool) || TOOLS[0];
-  const activeToolInfo = getActiveTool();
+  // Back/forward buttons
+  useEffect(() => {
+    const syncPath = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', syncPath);
+    return () => window.removeEventListener('popstate', syncPath);
+  }, []);
 
-  const renderToolContent = () => {
-    switch (activeTool) {
-      case 'converter':
-        return (
-          <div className="p-6 sm:p-8 max-w-2xl mx-auto">
-            <Converter />
-          </div>
-        );
-      case 'upscaler':
-        return (
-          <div className="p-6 sm:p-8 max-w-2xl mx-auto">
-            <Card title="Image Upscaler" subtitle="Increase image resolution intelligently with AI-powered enhancement.">
-              <p className="text-stone-500 text-center py-8">Coming soon...</p>
-            </Card>
-          </div>
-        );
-      case 'text-extractor':
-        return <ConverterImageTextExtraction />;
-      case 'pdf-tool':
-        return (
-          <div className="p-6 sm:p-8 max-w-2xl mx-auto">
-            <Card title="PDF Tool" subtitle="Merge, split, and edit PDF files.">
-              <p className="text-stone-500 text-center py-8">Coming soon...</p>
-            </Card>
-          </div>
-        );
-      default:
-        return (
-          <div className="p-6 sm:p-8 max-w-2xl mx-auto">
-            <Card title={activeToolInfo?.label || 'Tool'} subtitle={activeToolInfo?.path || ''}>
-              <p className="text-stone-500 text-center py-8">This tool is not yet implemented.</p>
-            </Card>
-          </div>
-        );
+  // "/" and unknown paths show the default tool, so make the URL say so
+  useEffect(() => {
+    if (window.location.pathname !== activeTool.path) {
+      window.history.replaceState(null, '', activeTool.path);
     }
+    document.title = `${activeTool.label} - Personal Tools`;
+  }, [path, activeTool]);
+
+  const navigate = (newPath) => {
+    if (newPath !== window.location.pathname)
+      window.history.pushState(null, '', newPath);
+    setPath(newPath);
   };
 
+  const visibleTools = TOOLS.filter((tool) =>
+    tool.label.toLowerCase().includes(searchTerm.trim().toLowerCase())
+  );
+
   return (
-    <div className="min-h-screen flex flex-col bg-stone-50">
-      <Header onSearch={setSearchTerm} activeTool={activeToolInfo?.label} />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar 
-          tools={filteredTools} 
-          activeTool={activeTool} 
-          onToolSelect={setActiveTool} 
+    <div className="flex h-screen flex-col">
+      <Header onSearch={setSearchTerm} />
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <Sidebar
+          tools={visibleTools}
+          activePath={activeTool.path}
+          onNavigate={navigate}
         />
-        <main className="flex-1 overflow-y-auto bg-stone-50/50">
-          {renderToolContent()}
+        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-8">
+          <div className="mx-auto max-w-2xl">{activeTool.view}</div>
         </main>
       </div>
     </div>

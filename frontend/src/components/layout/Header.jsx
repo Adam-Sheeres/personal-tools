@@ -1,22 +1,16 @@
 import React from 'react';
 import SearchBar from '../common/SearchBar';
 
-const Header = ({ onSearch, activeTool }) => {
+const Header = ({ onSearch }) => {
   return (
-    <header className="h-16 border-b border-[var(--color-border)] bg-white flex">
-      {/* Left section - Title */}
-      <div className="w-64 flex items-center px-5 py-3.5 border-r border-[var(--color-border)]">
-        <h1 className={`text-xl font-semibold whitespace-nowrap tracking-tight`} style={{ color: 'var(--color-primary)' }}>
+    <header className="flex h-16 flex-shrink-0 items-center border-b border-border bg-surface">
+      <div className="flex-shrink-0 px-4 md:w-64 md:px-7">
+        <h1 className="whitespace-nowrap text-lg font-semibold tracking-tight text-primary md:text-xl">
           Personal Tools
-          {activeTool && (
-            <span className="ml-3 text-sm text-stone-400">/ {activeTool}</span>
-          )}
         </h1>
       </div>
-      
-      {/* Right section - Search bar, centered */}
-      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8">
-        <div className="w-full max-w-lg">
+      <div className="min-w-0 flex-1 pr-4 md:px-8">
+        <div className="mx-auto max-w-2xl">
           <SearchBar onSearch={onSearch} placeholder="Find a tool..." />
         </div>
       </div>

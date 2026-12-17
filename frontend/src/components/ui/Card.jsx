@@ -1,16 +1,12 @@
 import React from 'react';
 
-const Card = ({ children, title, subtitle, className = "" }) => {
+const Card = ({ children, title, subtitle }) => {
   return (
-    <div className={`bg-white rounded-lg p-6 shadow-sm border border-stone-200 ${className}`}>
-      {(title || subtitle) && (
-        <div className="mb-4">
-          {title && <h2 className="text-base font-semibold text-stone-800">{title}</h2>}
-          {subtitle && <p className="text-sm text-stone-500 mt-1">{subtitle}</p>}
-        </div>
-      )}
-      {children}
-    </div>
+    <section className="rounded-lg border border-border bg-surface p-5 md:p-6">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {subtitle && <p className="mt-1 text-sm text-secondary">{subtitle}</p>}
+      <div className="mt-6">{children}</div>
+    </section>
   );
 };
 
