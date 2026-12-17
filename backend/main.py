@@ -1,14 +1,19 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from PIL import Image, UnidentifiedImageError
 import shutil
 import os
-from PIL import Image
+import warnings
 import uuid
 from typing import Optional
 import time
 from datetime import datetime, timedelta
 import threading
+
+# Suppress deprecation warnings from older PIL/Pillow packages
+warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -44,71 +49,114 @@ app.add_middleware(
 
 @app.get("/")
 async def read_index():
-    return FileResponse("frontend/index.html")
+    # Serve the built Vite frontend from frontend/dist
+    dist_path = "frontend/dist/index.html"
+    if os.path.exists(dist_path):
+        return FileResponse(dist_path)
+
+    return {
+        "message": "Frontend not built. Run 'npm --prefix frontend run build' to serve from FastAPI, or run 'npm --prefix frontend run dev' for the Vite dev server."
+    }
+
+SUPPORTED_FORMATS: dict[str, tuple[Optional[str], str]] = {
+    "jpg": ("RGB", "JPEG"),
+    "jpeg": ("RGB", "JPEG"),
+    "png": (None, "PNG"),
+    "webp": ("RGBA", "WEBP"),
+}
+
+
+def normalize_extension(ext: Optional[str]) -> str:
+    """Normalize a target file extension to lowercase without a leading dot."""
+    if ext:
+        return ext.strip().lstrip(".").lower()
+    return "jpg"
+
+
+def convert_image_file(input_path: str, output_path: str, target_ext: str) -> None:
+    """Convert an image on disk to the specified target format."""
+    target_mode, pil_format = SUPPORTED_FORMATS[target_ext]
+    with Image.open(input_path) as img:
+        if target_mode:
+            converted = img.convert(target_mode)
+        elif img.mode == "CMYK":
+            converted = img.convert("RGB")
+        else:
+            converted = img
+        converted.save(output_path, format=pil_format)
+
 
 @app.post("/convert")
-async def convert_image(file: UploadFile = File(...), target_format: Optional[str] = None):
-    # Generate unique filename
+async def convert_image(
+    file: UploadFile = File(...),
+    target_format: Optional[str] = Form(None),
+):
+    target_ext = normalize_extension(target_format)
+    if target_ext not in SUPPORTED_FORMATS:
+        supported = ", ".join(SUPPORTED_FORMATS.keys())
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported format '{target_format}'. Supported formats: {supported}",
+        )
+
     file_id = str(uuid.uuid4())
-    # Use a sanitized version of the filename
-    filename = file.filename.replace(" ", "_").replace("/", "_")
-    input_path = os.path.join(UPLOAD_DIR, f"input_{file_id}_{filename}")
-    
+    safe_name = os.path.basename(file.filename or "upload").replace(" ", "_")
+    input_path = os.path.join(UPLOAD_DIR, f"input_{file_id}_{safe_name}")
+    output_filename = f"output_{file_id}.{target_ext}"
+    output_path = os.path.join(UPLOAD_DIR, output_filename)
+
     try:
-        # Save uploaded file
         with open(input_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-        
-        # Open image to detect type and perform conversion
-        try:
-            with Image.open(input_path) as img:
-                # Determine target format
-                target_ext = target_format.lower() if target_format else "jpg"
-                if target_ext not in ["jpg", "jpeg", "png", "webp"]:
-                    target_ext = "jpg"
-                
-                output_filename = f"output_{file_id}.{target_ext}"
-                output_path = os.path.join(UPLOAD_DIR, output_filename)
-                
-                # Handle conversion logic
-                # If converting to JPG/JPEG, we must ensure it's in RGB mode
-                # This handles PNGs with transparency (RGBA) or indexed colors (P)
-                if target_ext in ["jpg", "jpeg"]:
-                    img = img.convert("RGB")
-                
-                # Save the image
-                img.save(output_path, target_ext)
-                print(f"Successfully converted {input_path} to {output_path}")
-                
-                # Cleanup input file
-                if os.path.exists(input_path):
-                    os.remove(input_path)
-                
-                return {
-                    "message": "Conversion successful",
-                    "download_url": f"/download/{output_filename}",
-                    "filename": output_filename
-                }
-        except (IOError, SyntaxError) as e:
-            # This usually happens if the file is not a valid image
-            if os.path.exists(input_path):
-                os.remove(input_path)
-            print(f"Image error: {e}")
-            raise HTTPException(status_code=400, detail="The uploaded file is not a valid image.")
-        except Exception as e:
-            print(f"Processing error: {e}")
-            raise HTTPException(status_code=500, detail=f"Processing error: {str(e)}")
-            
-    except Exception as e:
+
+        convert_image_file(input_path, output_path, target_ext)
+        return {
+            "message": "Conversion successful",
+            "download_url": f"/download/{output_filename}",
+            "filename": output_filename,
+        }
+    except (UnidentifiedImageError, IOError, SyntaxError) as exc:
+        raise HTTPException(
+            status_code=400,
+            detail="The uploaded file is not a valid image.",
+        ) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Processing error: {str(exc)}",
+        ) from exc
+    finally:
         if os.path.exists(input_path):
-            os.remove(input_path)
-        print(f"Unexpected error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+            try:
+                os.remove(input_path)
+            except OSError:
+                pass
+
 
 @app.get("/download/{filename}")
 async def download_file(filename: str):
-    file_path = os.path.join(UPLOAD_DIR, filename)
-    if os.path.exists(file_path):
-        return FileResponse(file_path, media_type="application/octet-stream", filename=filename)
-    else:
+    uploads_abs = os.path.abspath(UPLOAD_DIR)
+    file_path = os.path.abspath(os.path.join(uploads_abs, filename))
+    if not file_path.startswith(uploads_abs + os.sep) or not os.path.isfile(file_path):
         raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(
+        file_path,
+        media_type="application/octet-stream",
+        filename=os.path.basename(file_path),
+    )
+
+@app.get("/assets/{file_path:path}")
+async def serve_built_assets(file_path: str):
+    assets_dir = os.path.abspath("frontend/dist/assets")
+    full_path = os.path.abspath(os.path.join(assets_dir, file_path))
+    if not full_path.startswith(assets_dir + os.sep) or not os.path.isfile(full_path):
+        raise HTTPException(status_code=404, detail="Asset not found")
+    return FileResponse(full_path)
+
+# Fallback static mount if frontend/dist already exists at startup
+if os.path.exists("frontend/dist"):
+    app.mount("/static", StaticFiles(directory="frontend/dist"), name="static")
+elif os.path.exists("frontend"):
+    app.mount("/static", StaticFiles(directory="frontend"), name="static")

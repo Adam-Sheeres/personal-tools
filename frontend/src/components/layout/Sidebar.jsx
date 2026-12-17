@@ -3,15 +3,18 @@ import ToolItem from '../common/ToolItem';
 
 const Sidebar = ({ tools, activeTool, onToolSelect }) => {
   return (
-    <div className="w-64 border-r border-[var(--color-border)] bg-[var(--color-surface)] h-full p-4">
+    <div className="w-64 border-r border-slate-200 bg-white h-screen p-4 flex-shrink-0">
       <nav className="space-y-1">
-        <p className="text-xs font-semibold text-[var(--color-secondary)] uppercase tracking-wider mb-4">Tools</p>
+        {/* Tools heading */}
+        <p className="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 ml-1">
+          Tools
+        </p>
         {tools.map((tool) => (
           <ToolItem
             key={tool.id}
             label={tool.label}
             isActive={activeTool === tool.id}
-            onClick={() => onToolSelect(tool.id)}
+            onClick={() => onToolSelect && onToolSelect(tool.id)}
           />
         ))}
       </nav>

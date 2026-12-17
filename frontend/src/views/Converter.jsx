@@ -21,6 +21,7 @@ const Converter = () => {
     }
 
     setStatus('Processing...');
+    setDownloadUrl(null);
     const formData = new FormData();
     formData.append('file', file);
     formData.append('target_format', targetFormat);
@@ -36,8 +37,14 @@ const Converter = () => {
         setDownloadUrl(data.download_url);
         setStatus('Success!');
       } else {
-        const error = await response.json();
-        setStatus(`Error: ${error.detail}`);
+        let message = `Request failed (${response.status})`;
+        try {
+          const error = await response.json();
+          if (error?.detail) message = error.detail;
+        } catch {
+          // Ignore non-JSON error bodies
+        }
+        setStatus(`Error: ${message}`);
       }
     } catch (err) {
       setStatus('Error connecting to server.');
@@ -80,7 +87,9 @@ const Converter = () => {
             <div className="mt-4 text-center">
               <a 
                 href={downloadUrl} 
+                download
                 target="_blank" 
+                rel="noreferrer"
                 className="text-blue-600 underline font-bold"
               >
                 Click here to download your file
