@@ -19,6 +19,28 @@ FastAPI serves everything on port 8000: the API and the built React app from `fr
 - **Don't use `uvicorn --reload`.** On Windows it can hang after "Reloading..." and silently keep serving old code.
 - **Call the API with relative URLs** (`fetch('/convert')`), never `http://localhost:8000/...`, so it works from other devices.
 
+## Git and branches
+
+`main` is what the home server deploys. Keep it working, and change it only through branches.
+
+- **Never commit directly to `main`.** Start every task on a new branch from an up-to-date `main`:
+
+  ```bash
+  git switch main
+  git pull
+  git switch -c fix/file-picker
+  ```
+
+  Name branches `feat/...`, `fix/...`, or `docs/...` plus a short description of the task.
+- **Already in a worktree** (a folder under `.claude/worktrees/`)? It has its own branch. Work there, and don't switch branches or edit files in the main project folder.
+- **One task per branch.** Commit in small steps with messages that say what changed and why ("Fix file picker not opening"), not "update" or "fixes".
+- **Check `git status` before committing.** Commit only files you meant to change. Never commit generated files: `__pycache__/`, `node_modules/`, `dist/`, `uploads/`, `backend.log`.
+- **Before merging:** merge the latest `main` into your branch, then pass every step in "Before saying something is done".
+- **Merge only when the owner asks.** Then fast-forward `main` to the branch (`git switch main && git merge --ff-only <branch>`), or open a pull request if the owner prefers. Delete the branch after merging.
+- **Ask before pushing.** Never force-push, rebase, or reset `main` or any pushed branch, and never delete someone else's branch or stash.
+- **Uncommitted changes when you start?** They belong to the owner. Don't stash, discard, or commit them; ask what to do.
+- **Shell redirects:** in Git Bash use `/dev/null`. `> nul` creates a file called `nul` that Windows can barely delete.
+
 ## Commands
 
 Run these from the repo root. In PowerShell, use `npm.cmd` if `npm` is blocked.
