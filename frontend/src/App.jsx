@@ -17,6 +17,7 @@ const TOOLS = [
     label: 'Image Converter',
     path: '/tools/image-converter',
     view: <Converter />,
+    group: 'images',
   },
   {
     label: 'Image Upscaler',
@@ -27,11 +28,13 @@ const TOOLS = [
         subtitle="Increase the resolution of an image."
       />
     ),
+    group: 'images',
   },
   {
     label: 'Text Extraction',
     path: '/tools/text-extraction',
     view: <ConverterImageTextExtraction />,
+    group: 'extract',
   },
   {
     label: 'PDF Tool',
@@ -42,6 +45,7 @@ const TOOLS = [
         subtitle="Merge, split, and edit PDF files."
       />
     ),
+    group: 'pdf',
   },
 ];
 
@@ -49,45 +53,45 @@ function App() {
   const [path, setPath] = useState(window.location.pathname);
   const [searchTerm, setSearchTerm] = useState('');
 
-  const activeTool =
-    TOOLS.find((tool) => tool.path === path.replace(/\/+$/, '')) || TOOLS[0];
-
-  // Back/forward buttons
   useEffect(() => {
-    const syncPath = () => setPath(window.location.pathname);
-    window.addEventListener('popstate', syncPath);
-    return () => window.removeEventListener('popstate', syncPath);
+    const handlePopState = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // "/" and unknown paths show the default tool, so make the URL say so
-  useEffect(() => {
-    if (window.location.pathname !== activeTool.path) {
-      window.history.replaceState(null, '', activeTool.path);
+  // Navigate to a tool path
+  const navigateToTool = (toolPath) => {
+    if (window.history.pushState) {
+      setPath(toolPath);
+      window.history.pushState(null, '', toolPath);
+    } else {
+      window.location.href = toolPath;
     }
-    document.title = `${activeTool.label} - Personal Tools`;
-  }, [path, activeTool]);
-
-  const navigate = (newPath) => {
-    if (newPath !== window.location.pathname)
-      window.history.pushState(null, '', newPath);
-    setPath(newPath);
   };
 
-  const visibleTools = TOOLS.filter((tool) =>
-    tool.label.toLowerCase().includes(searchTerm.trim().toLowerCase())
-  );
+  // Find the active tool based on current path
+  const activeTool = TOOLS.find((tool) => tool.path === path) || TOOLS[0];
+
+  // Filter tools by search term
+  const filteredTools = searchTerm
+    ? TOOLS.filter(
+        (tool) =>
+          tool.label.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          tool.group?.toLowerCase().includes(searchTerm.toLowerCase())
+      )
+    : TOOLS;
 
   return (
-    <div className="flex h-screen flex-col">
-      <Header onSearch={setSearchTerm} />
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <Sidebar
-          tools={visibleTools}
-          activePath={activeTool.path}
-          onNavigate={navigate}
+    <div className="min-h-screen flex flex-col bg-background">
+      <Header onSearch={setSearchTerm} activeTool={activeTool?.label} />
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar 
+          tools={filteredTools} 
+          activePath={path} 
+          onNavigate={navigateToTool} 
         />
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-8">
-          <div className="mx-auto max-w-2xl">{activeTool.view}</div>
+        <main className="flex-1 overflow-y-auto bg-background/50 p-6 sm:p-8 max-w-2xl mx-auto">
+          {activeTool?.view}
         </main>
       </div>
     </div>
